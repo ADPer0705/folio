@@ -1,0 +1,5 @@
+-keep class io.github.localfiles.app.MainActivity { *; }
+-keep class io.github.localfiles.app.LocalFilesApplication { *; }
+-keep class io.github.localfiles.app.ml.worker.** { *; }
+-keep class io.github.localfiles.app.core.storage.JxlShareProxyProvider { *; }
+-keep class androidx.core.content.FileProvider { *; }

@@ -1,0 +1,23 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.jks
+*.keystore
+captures/
+.idea/
+*.iml
+
+# Rust / Native
+native/rust-core/target/
+**/target/
+
+# Temporary / Local docs
+docs/files.pdf
+.DS_Store

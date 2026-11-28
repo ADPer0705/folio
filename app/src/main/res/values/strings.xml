@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Folio</string>
+    <string name="worker_channel_name">Folio Local AI Indexing</string>
+    <string name="worker_channel_desc">Shows progress for user-initiated offline indexing and compression.</string>
+</resources>

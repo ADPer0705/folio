@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Folder Body -->
+    <path
+        android:fillColor="#79B8FF"
+        android:pathData="M28,36 L47,36 L52,42 L80,42 C82.2,42 84,43.8 84,46 L84,72 C84,74.2 82.2,76 80,76 L28,76 C25.8,76 24,74.2 24,72 L24,40 C24,37.8 25.8,36 28,36 Z" />
+    <!-- Inner Document Accent -->
+    <path
+        android:fillColor="#E6F1FF"
+        android:pathData="M31,46 L77,46 L77,70 L31,70 Z" />
+    <!-- Smart Local AI Spark / Lens -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M54,49 L56.8,55.2 L63,58 L56.8,60.8 L54,67 L51.2,60.8 L45,58 L51.2,55.2 Z" />
+</vector>
