@@ -16,8 +16,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: android-actions/setup-android@v3
+          java-version: 21
+      - name: Ensure Android SDK 36 & licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
       - name: Decode release keystore
         if: ${{ secrets.FOLIO_KEYSTORE_BASE64 != '' }}
         run: |
@@ -28,7 +31,9 @@ jobs:
           FOLIO_KEYSTORE_PASSWORD: ${{ secrets.FOLIO_KEYSTORE_PASSWORD }}
           FOLIO_KEY_ALIAS: ${{ secrets.FOLIO_KEY_ALIAS }}
           FOLIO_KEY_PASSWORD: ${{ secrets.FOLIO_KEY_PASSWORD }}
-        run: ./gradlew testDebugUnitTest assembleRelease
+        run: |
+          chmod +x gradlew scripts/verify_16kb_elf.sh
+          ./gradlew testDebugUnitTest assembleRelease
       - name: Verify signature, zero-GMS & 16 KB ELF alignment
         run: |
           cp app/build/outputs/apk/release/app-release.apk "folio-${GITHUB_REF_NAME}-arm64-v8a.apk"
