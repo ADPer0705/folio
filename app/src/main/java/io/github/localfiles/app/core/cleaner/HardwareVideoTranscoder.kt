@@ -8,6 +8,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
+import android.os.Build
 import io.github.localfiles.app.core.model.FileNode
 import io.github.localfiles.app.core.storage.AtomicFileMutator
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +31,14 @@ object HardwareVideoTranscoder {
     fun hasHardwareHevcEncoder(): Boolean {
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
         return list.codecInfos.any { info ->
+            val hw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                info.isHardwareAccelerated
+            } else {
+                !info.name.startsWith("OMX.google.", ignoreCase = true) &&
+                    !info.name.startsWith("c2.android.", ignoreCase = true)
+            }
             info.isEncoder &&
-                info.isHardwareAccelerated &&
+                hw &&
                 info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true) }
         }
     }

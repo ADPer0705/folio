@@ -39,7 +39,7 @@ fi
 
 FAILED=0
 for so in "${SO_FILES[@]}"; do
-  if [[ "$so" == *"arm64-v8a"* ]]; then
+  if [[ "$so" == *"arm64-v8a"* || "$so" == *"x86_64"* ]]; then
     if readelf -lW "$so" 2>/dev/null | awk '/LOAD/ { align = $NF; if (strtonum(align) < 16384) exit 1 }'; then
       echo "PASS 16KB: $so"
     else

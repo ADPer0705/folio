@@ -51,4 +51,12 @@ object StoragePermissionHelper {
             }
         }
     }
+
+    fun createAllFilesFallbackIntent(): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+        } else {
+            Intent(Settings.ACTION_SETTINGS)
+        }
+    }
 }

@@ -79,7 +79,11 @@ class MediaDeltaScanner(
                 while (cursor.moveToNext() && syncedCount < limit) {
                     val id = cursor.getLong(idIdx)
                     val name = cursor.getString(nameIdx) ?: continue
-                    val mime = cursor.getString(mimeIdx) ?: guessMime(name)
+                    val rawMime = cursor.getString(mimeIdx)
+                    // Directories in MediaStore.Files have NULL mime_type; skip directory entries
+                    if (rawMime == null && !name.contains('.')) continue
+                    val mime = rawMime ?: guessMime(name)
+                    if (mime == "vnd.android.document/directory") continue
                     val size = cursor.getLong(sizeIdx)
                     val mtime = cursor.getLong(mtimeIdx)
                     val taken = if (takenIdx >= 0 && !cursor.isNull(takenIdx)) cursor.getLong(takenIdx) else null
@@ -115,8 +119,8 @@ class MediaDeltaScanner(
                     }
                 }
             }
-        } catch (_: SecurityException) {
-            // Permission not yet granted on cold first launch
+        } catch (_: Exception) {
+            // Permission not yet granted or OEM MediaStore quirk on cold start
         }
 
         if (batch.isNotEmpty()) {

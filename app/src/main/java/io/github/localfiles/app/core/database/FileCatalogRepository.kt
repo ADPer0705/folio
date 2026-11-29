@@ -45,14 +45,11 @@ class FileCatalogRepository(private val dbHelper: LocalFilesDbHelper) {
                 }
 
                 if (rowId > 0) {
+                    db.delete("file_fts", "docid = ?", arrayOf(rowId.toString()))
                     db.execSQL(
                         """
-                        INSERT INTO file_fts_store(file_id, display_name, rel_path, city_name)
-                        VALUES (?, ?, ?, ?)
-                        ON CONFLICT(file_id) DO UPDATE SET
-                            display_name = excluded.display_name,
-                            rel_path = excluded.rel_path,
-                            city_name = COALESCE(NULLIF(excluded.city_name, ''), file_fts_store.city_name)
+                        INSERT INTO file_fts(docid, display_name, rel_path, city_name, ocr_text, doc_text, person_tags)
+                        VALUES (?, ?, ?, ?, '', '', '')
                         """.trimIndent(),
                         arrayOf<Any>(
                             rowId,
@@ -165,9 +162,9 @@ class FileCatalogRepository(private val dbHelper: LocalFilesDbHelper) {
             args.add(limit.toString())
             """
             SELECT fn.* FROM file_fts
-            JOIN file_nodes fn ON fn.id = file_fts.rowid
+            JOIN file_nodes fn ON fn.id = file_fts.docid
             WHERE file_fts MATCH ? AND ${filters.joinToString(" AND ")}
-            ORDER BY bm25(file_fts) ASC, fn.date_modified_sec DESC
+            ORDER BY fn.date_modified_sec DESC
             LIMIT ?
             """.trimIndent()
         } else {
@@ -207,7 +204,7 @@ class FileCatalogRepository(private val dbHelper: LocalFilesDbHelper) {
                     val id = c.getLong(0)
                     if (!c.isNull(1)) clearedSlot = c.getInt(1)
                     db.delete("faces", "file_id = ?", arrayOf(id.toString()))
-                    db.delete("file_fts_store", "file_id = ?", arrayOf(id.toString()))
+                    db.delete("file_fts", "docid = ?", arrayOf(id.toString()))
                     db.delete("file_nodes", "id = ?", arrayOf(id.toString()))
                 }
             }
@@ -220,6 +217,9 @@ class FileCatalogRepository(private val dbHelper: LocalFilesDbHelper) {
 
     fun deleteMissingByUri(contentUri: String) {
         val db = dbHelper.writableDatabase
+        findIdByUri(db, contentUri)?.let { id ->
+            db.delete("file_fts", "docid = ?", arrayOf(id.toString()))
+        }
         db.delete("file_nodes", "content_uri = ?", arrayOf(contentUri))
     }
 
@@ -326,7 +326,7 @@ class FileCatalogRepository(private val dbHelper: LocalFilesDbHelper) {
                 .split(Regex("\\s+"))
                 .map { it.replace(Regex("[^\\p{L}\\p{N}_]"), "") }
                 .filter { it.length >= 2 }
-            return tokens.joinToString(" ") { "\"$it\"*" }
+            return tokens.joinToString(" ") { "$it*" }
         }
 
         private fun yearMonthRangeMs(year: Int, month: Int?): Pair<Long, Long> {

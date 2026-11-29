@@ -100,45 +100,53 @@ object DuplicateDetector {
     }
 
     private fun computePartialFingerprint(node: FileNode, context: Context?): String? {
-        val localFile = resolveLocalFile(node.contentUri)
-        if (localFile != null) {
-            if (!localFile.exists() || !localFile.isFile) return null
-            val md = MessageDigest.getInstance("SHA-256")
-            RandomAccessFile(localFile, "r").use { raf ->
-                val len = raf.length()
-                val buf = ByteArray(8192)
-                val headRead = raf.read(buf, 0, minOf(buf.size.toLong(), len).toInt())
-                if (headRead > 0) md.update(buf, 0, headRead)
-                if (len > 8192L) {
-                    val tailStart = maxOf(8192L, len - 8192L)
-                    raf.seek(tailStart)
-                    val tailRead = raf.read(buf)
-                    if (tailRead > 0) md.update(buf, 0, tailRead)
+        return try {
+            val localFile = resolveLocalFile(node.contentUri)
+            if (localFile != null) {
+                if (!localFile.exists() || !localFile.isFile) return null
+                val md = MessageDigest.getInstance("SHA-256")
+                RandomAccessFile(localFile, "r").use { raf ->
+                    val len = raf.length()
+                    val buf = ByteArray(8192)
+                    val headRead = raf.read(buf, 0, minOf(buf.size.toLong(), len).toInt())
+                    if (headRead > 0) md.update(buf, 0, headRead)
+                    if (len > 8192L) {
+                        val tailStart = maxOf(8192L, len - 8192L)
+                        raf.seek(tailStart)
+                        val tailRead = raf.read(buf)
+                        if (tailRead > 0) md.update(buf, 0, tailRead)
+                    }
                 }
+                return md.digest().toHex()
             }
-            return md.digest().toHex()
-        }
 
-        // ContentResolver fallback: read first 16 KB
-        return openNodeStream(node, context)?.use { input ->
-            val md = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(16 * 1024)
-            val read = input.read(buf)
-            if (read > 0) md.update(buf, 0, read)
-            md.digest().toHex()
+            // ContentResolver fallback: read first 16 KB
+            openNodeStream(node, context)?.use { input ->
+                val md = MessageDigest.getInstance("SHA-256")
+                val buf = ByteArray(16 * 1024)
+                val read = input.read(buf)
+                if (read > 0) md.update(buf, 0, read)
+                md.digest().toHex()
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
     private fun computeFullSha256(node: FileNode, context: Context?): String? {
-        return openNodeStream(node, context)?.use { input ->
-            val md = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buf)
-                if (read <= 0) break
-                md.update(buf, 0, read)
+        return try {
+            openNodeStream(node, context)?.use { input ->
+                val md = MessageDigest.getInstance("SHA-256")
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    md.update(buf, 0, read)
+                }
+                md.digest().toHex()
             }
-            md.digest().toHex()
+        } catch (_: Exception) {
+            null
         }
     }
 

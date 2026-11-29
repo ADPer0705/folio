@@ -137,12 +137,14 @@ fun LocalFilesApp(
 
     LaunchedEffect(resumeTick) {
         isSyncing = true
-        withContext(Dispatchers.IO) {
-            container.mediaScanner.syncLane0Deltas()
-            summary = container.repository.getStorageSummary()
+        runCatching {
+            withContext(Dispatchers.IO) {
+                container.mediaScanner.syncLane0Deltas()
+                summary = container.repository.getStorageSummary()
+            }
+            IndexingScheduler.scheduleLane2ColdIndexing(container.appContext)
         }
         isSyncing = false
-        IndexingScheduler.scheduleLane2ColdIndexing(container.appContext)
     }
 
     Scaffold(
@@ -516,49 +518,54 @@ private fun CleanerTab(
         scope.launch {
             isAuditing = true
             statusText = null
-            report = withContext(Dispatchers.IO) {
-                val allNodes = container.repository.queryByCategory(FileCategory.ALL, limit = 1500)
-                val dupes = DuplicateDetector.findDuplicates(allNodes, container.appContext)
-                DuplicateDetector.persistHashes(container.repository, dupes)
+            try {
+                report = withContext(Dispatchers.IO) {
+                    val allNodes = container.repository.queryByCategory(FileCategory.ALL, limit = 1500)
+                    val dupes = DuplicateDetector.findDuplicates(allNodes, container.appContext)
+                    DuplicateDetector.persistHashes(container.repository, dupes)
 
-                val photoMetrics = BurstAndBlurAnalyzer.analyzeImages(
-                    context = container.appContext,
-                    nodes = allNodes,
-                    repository = container.repository,
-                    thumbnailLoader = container.thumbnailLoader,
-                    limit = 150
-                )
-                val bursts = BurstAndBlurAnalyzer.groupBursts(photoMetrics)
-                val blurry = BurstAndBlurAnalyzer.findBlurryPhotos(photoMetrics)
-                val videos = HardwareVideoTranscoder.findEligibleH264Videos(container.appContext, allNodes)
+                    val photoMetrics = BurstAndBlurAnalyzer.analyzeImages(
+                        context = container.appContext,
+                        nodes = allNodes,
+                        repository = container.repository,
+                        thumbnailLoader = container.thumbnailLoader,
+                        limit = 150
+                    )
+                    val bursts = BurstAndBlurAnalyzer.groupBursts(photoMetrics)
+                    val blurry = BurstAndBlurAnalyzer.findBlurryPhotos(photoMetrics)
+                    val videos = HardwareVideoTranscoder.findEligibleH264Videos(container.appContext, allNodes)
 
-                var safeJpg = 0
-                var skippedJpg = 0
-                for (node in allNodes) {
-                    if (node.mimeType.equals("image/jpeg", ignoreCase = true)) {
-                        val uri = android.net.Uri.parse(node.contentUri)
-                        if (uri.scheme == "file" && uri.path != null) {
-                            when (JpegContainerInspector.inspectFile(File(uri.path!!))) {
-                                JpegContainerInspector.JpegSafety.SAFE_BASELINE -> safeJpg++
-                                JpegContainerInspector.JpegSafety.SKIP_ULTRA_HDR,
-                                JpegContainerInspector.JpegSafety.SKIP_MOTION_PHOTO -> skippedJpg++
-                                JpegContainerInspector.JpegSafety.INVALID_OR_NOT_JPEG -> Unit
+                    var safeJpg = 0
+                    var skippedJpg = 0
+                    for (node in allNodes) {
+                        if (node.mimeType.equals("image/jpeg", ignoreCase = true)) {
+                            val uri = android.net.Uri.parse(node.contentUri)
+                            if (uri.scheme == "file" && uri.path != null) {
+                                when (JpegContainerInspector.inspectFile(File(uri.path!!))) {
+                                    JpegContainerInspector.JpegSafety.SAFE_BASELINE -> safeJpg++
+                                    JpegContainerInspector.JpegSafety.SKIP_ULTRA_HDR,
+                                    JpegContainerInspector.JpegSafety.SKIP_MOTION_PHOTO -> skippedJpg++
+                                    JpegContainerInspector.JpegSafety.INVALID_OR_NOT_JPEG -> Unit
+                                }
                             }
                         }
                     }
-                }
 
-                CleanerAuditReport(
-                    duplicateGroups = dupes,
-                    burstStacks = bursts,
-                    blurryPhotos = blurry,
-                    videoCandidates = videos,
-                    safeBaselineJpegs = safeJpg,
-                    skippedModernJpegs = skippedJpg,
-                    hasHardwareHevc = HardwareVideoTranscoder.hasHardwareHevcEncoder()
-                )
+                    CleanerAuditReport(
+                        duplicateGroups = dupes,
+                        burstStacks = bursts,
+                        blurryPhotos = blurry,
+                        videoCandidates = videos,
+                        safeBaselineJpegs = safeJpg,
+                        skippedModernJpegs = skippedJpg,
+                        hasHardwareHevc = HardwareVideoTranscoder.hasHardwareHevcEncoder()
+                    )
+                }
+            } catch (e: Exception) {
+                statusText = "Audit stopped: ${e.localizedMessage ?: "unexpected I/O error"}"
+            } finally {
+                isAuditing = false
             }
-            isAuditing = false
         }
     }
 

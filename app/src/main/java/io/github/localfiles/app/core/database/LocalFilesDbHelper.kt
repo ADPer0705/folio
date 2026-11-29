@@ -47,62 +47,8 @@ class LocalFilesDbHelper(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX idx_file_nodes_size ON file_nodes(size_bytes DESC)")
         db.execSQL("CREATE INDEX idx_file_nodes_vslot ON file_nodes(vector_slot)")
 
-        db.execSQL(
-            """
-            CREATE TABLE file_fts_store (
-                file_id INTEGER PRIMARY KEY REFERENCES file_nodes(id) ON DELETE CASCADE,
-                display_name TEXT NOT NULL DEFAULT '',
-                rel_path TEXT NOT NULL DEFAULT '',
-                city_name TEXT NOT NULL DEFAULT '',
-                ocr_text TEXT NOT NULL DEFAULT '',
-                doc_text TEXT NOT NULL DEFAULT '',
-                person_tags TEXT NOT NULL DEFAULT ''
-            )
-            """.trimIndent()
-        )
-
-        db.execSQL(
-            """
-            CREATE VIRTUAL TABLE file_fts USING fts5(
-                display_name,
-                rel_path,
-                city_name,
-                ocr_text,
-                doc_text,
-                person_tags,
-                content='file_fts_store',
-                content_rowid='file_id',
-                tokenize='unicode61 remove_diacritics 2'
-            )
-            """.trimIndent()
-        )
-
-        db.execSQL(
-            """
-            CREATE TRIGGER trg_fts_ai AFTER INSERT ON file_fts_store BEGIN
-                INSERT INTO file_fts(rowid, display_name, rel_path, city_name, ocr_text, doc_text, person_tags)
-                VALUES (new.file_id, new.display_name, new.rel_path, new.city_name, new.ocr_text, new.doc_text, new.person_tags);
-            END
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TRIGGER trg_fts_ad AFTER DELETE ON file_fts_store BEGIN
-                INSERT INTO file_fts(file_fts, rowid, display_name, rel_path, city_name, ocr_text, doc_text, person_tags)
-                VALUES ('delete', old.file_id, old.display_name, old.rel_path, old.city_name, old.ocr_text, old.doc_text, old.person_tags);
-            END
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TRIGGER trg_fts_au AFTER UPDATE ON file_fts_store BEGIN
-                INSERT INTO file_fts(file_fts, rowid, display_name, rel_path, city_name, ocr_text, doc_text, person_tags)
-                VALUES ('delete', old.file_id, old.display_name, old.rel_path, old.city_name, old.ocr_text, old.doc_text, old.person_tags);
-                INSERT INTO file_fts(rowid, display_name, rel_path, city_name, ocr_text, doc_text, person_tags)
-                VALUES (new.file_id, new.display_name, new.rel_path, new.city_name, new.ocr_text, new.doc_text, new.person_tags);
-            END
-            """.trimIndent()
-        )
+        // Standalone FTS4 table (100% compatible with stock AOSP/Samsung SQLite across API 26-37)
+        createFts4Table(db)
 
         db.execSQL(
             """
@@ -140,11 +86,34 @@ class LocalFilesDbHelper(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Phase 1 schema v1; future schema bumps use explicit ALTER TABLE migrations.
+        if (oldVersion < 2) {
+            db.execSQL("DROP TRIGGER IF EXISTS trg_fts_ai")
+            db.execSQL("DROP TRIGGER IF EXISTS trg_fts_ad")
+            db.execSQL("DROP TRIGGER IF EXISTS trg_fts_au")
+            db.execSQL("DROP TABLE IF EXISTS file_fts")
+            db.execSQL("DROP TABLE IF EXISTS file_fts_store")
+            createFts4Table(db)
+        }
+    }
+
+    private fun createFts4Table(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS file_fts USING fts4(
+                display_name,
+                rel_path,
+                city_name,
+                ocr_text,
+                doc_text,
+                person_tags,
+                tokenize=unicode61
+            )
+            """.trimIndent()
+        )
     }
 
     companion object {
         const val DB_NAME = "localfiles_catalog.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
     }
 }

@@ -33,4 +33,4 @@ jobs:
           chmod +x gradlew scripts/verify_16kb_elf.sh
           ./gradlew testDebugUnitTest assembleDebug
       - name: Verify zero-GMS & 16 KB ELF alignment
-        run: bash scripts/verify_16kb_elf.sh app/build/outputs/apk/debug/app-debug.apk
+        run: bash scripts/verify_16kb_elf.sh app/build/outputs/apk/debug/app-universal-debug.apk

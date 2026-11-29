@@ -31,7 +31,13 @@ class MainActivity : ComponentActivity() {
                         permissionLauncher.launch(StoragePermissionHelper.requiredRuntimePermissions())
                     },
                     onRequestAllFilesAccess = {
-                        startActivity(StoragePermissionHelper.createAllFilesAccessIntent(this))
+                        try {
+                            startActivity(StoragePermissionHelper.createAllFilesAccessIntent(this))
+                        } catch (_: Exception) {
+                            runCatching {
+                                startActivity(StoragePermissionHelper.createAllFilesFallbackIntent())
+                            }
+                        }
                     },
                     onVaultVisibilityChanged = { visible ->
                         if (visible) {

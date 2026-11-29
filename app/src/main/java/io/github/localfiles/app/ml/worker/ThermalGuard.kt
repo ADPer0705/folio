@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
 import android.os.PowerManager
 
 class ThermalGuard(private val context: Context) {
@@ -11,15 +12,17 @@ class ThermalGuard(private val context: Context) {
     data class ThermalState(val shouldYield: Boolean, val label: String)
 
     fun check(): ThermalState {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val status = pm.currentThermalStatus
-        if (status >= PowerManager.THERMAL_STATUS_MODERATE) {
-            val label = when (status) {
-                PowerManager.THERMAL_STATUS_MODERATE -> "Moderate (Yielding)"
-                PowerManager.THERMAL_STATUS_SEVERE -> "Severe (Yielding)"
-                else -> "Hot (Yielding)"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val status = pm.currentThermalStatus
+            if (status >= PowerManager.THERMAL_STATUS_MODERATE) {
+                val label = when (status) {
+                    PowerManager.THERMAL_STATUS_MODERATE -> "Moderate (Yielding)"
+                    PowerManager.THERMAL_STATUS_SEVERE -> "Severe (Yielding)"
+                    else -> "Hot (Yielding)"
+                }
+                return ThermalState(shouldYield = true, label = label)
             }
-            return ThermalState(shouldYield = true, label = label)
         }
 
         val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
